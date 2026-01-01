@@ -1,0 +1,1127 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
+  <meta name="theme-color" content="#0b0c10" />
+  <title>Mobile Canvas Pro — رسم + عناصر + تحريك</title>
+
+  <style>
+    :root{
+      --bg:#0b0c10;
+      --panel:#11131a;
+      --text:#f5f6f7;
+      --muted:#a6a8b1;
+      --accent:#4da3ff;
+      --danger:#ff4d6d;
+      --border:rgba(255,255,255,.12);
+      --shadow: 0 10px 30px rgba(0,0,0,.35);
+      --radius:14px;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+      background: radial-gradient(1200px 700px at 50% 0%, #131725 0%, var(--bg) 55%);
+      color:var(--text);
+      height:100svh;
+      overflow:hidden;
+      touch-action:none;
+      user-select:none;
+      -webkit-user-select:none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    header{
+      position:fixed;
+      top:0; left:0; right:0;
+      padding:10px 10px env(safe-area-inset-top);
+      z-index:10;
+      display:flex;
+      gap:10px;
+      align-items:center;
+      justify-content:space-between;
+      backdrop-filter: blur(10px);
+      background: rgba(10,12,16,.55);
+      border-bottom:1px solid var(--border);
+    }
+
+    .row{
+      display:flex;
+      gap:8px;
+      align-items:center;
+      flex-wrap:nowrap;
+      overflow:auto;
+      max-width: 100%;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom:2px;
+    }
+    .row::-webkit-scrollbar{height:0}
+
+    button, .chip, select, input[type="color"]{
+      border:1px solid var(--border);
+      background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.03));
+      color:var(--text);
+      padding:10px 12px;
+      border-radius:12px;
+      box-shadow: var(--shadow);
+      font-weight:900;
+      cursor:pointer;
+      user-select:none;
+      white-space:nowrap;
+      touch-action: manipulation;
+    }
+    button.icon{min-width:44px; padding:10px 10px; text-align:center}
+    button.primary{border-color: rgba(77,163,255,.55)}
+    button.danger{border-color: rgba(255,77,109,.65)}
+    button.active{
+      outline: 2px solid rgba(77,163,255,.55);
+      box-shadow: 0 0 0 3px rgba(77,163,255,.18), var(--shadow);
+    }
+    button:disabled{opacity:.5}
+
+    .chip{display:flex; gap:8px; align-items:center; padding:10px 10px}
+    .chip label{font-size:12px; color:var(--muted); font-weight:900}
+    .chip input[type="range"]{width:130px}
+    .chip .small{font-size:12px; color:var(--muted); font-weight:900; min-width:44px; text-align:center}
+
+    .canvasWrap{
+      position:fixed;
+      inset: 64px 0 92px 0;
+      padding: 10px;
+    }
+    #stage{
+      width:100%;
+      height:100%;
+      border-radius: var(--radius);
+      background: white;
+      box-shadow: var(--shadow);
+      border:1px solid rgba(255,255,255,.08);
+      touch-action:none;
+      display:block;
+    }
+
+    footer{
+      position:fixed;
+      left:0; right:0; bottom:0;
+      padding:10px 10px calc(10px + env(safe-area-inset-bottom));
+      z-index:10;
+      background: rgba(10,12,16,.55);
+      backdrop-filter: blur(10px);
+      border-top:1px solid var(--border);
+      display:flex;
+      gap:10px;
+      align-items:flex-start;
+      justify-content:space-between;
+    }
+
+    .stamps{
+      display:flex;
+      gap:8px;
+      overflow:auto;
+      padding-bottom:6px;
+      max-width: 62vw;
+      -webkit-overflow-scrolling: touch;
+    }
+    .stamps::-webkit-scrollbar{height:0}
+    .stampBtn{
+      min-width: 56px;
+      height:56px;
+      display:grid;
+      place-items:center;
+      border-radius:14px;
+      border:1px solid var(--border);
+      background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.02));
+      box-shadow: var(--shadow);
+      font-size:22px;
+      cursor:pointer;
+      user-select:none;
+      flex:0 0 auto;
+      position:relative;
+      touch-action: manipulation;
+    }
+    .stampBtn span{
+      font-size:11px;
+      position:absolute;
+      bottom:4px; left:6px; right:6px;
+      color:rgba(255,255,255,.80);
+      text-align:center;
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+      font-weight:900;
+    }
+
+    .hint{
+      font-size:12px;
+      color:var(--muted);
+      line-height:1.35;
+      max-width: 34vw;
+    }
+    .hint b{color:var(--text)}
+    input[type="file"]{display:none}
+
+    /* ===== Overlay (Animation) ===== */
+    .overlay{
+      position:fixed;
+      inset:0;
+      z-index:9999;
+      background: rgba(0,0,0,.50);
+      backdrop-filter: blur(6px);
+
+      display:none;            /* مهم: نتحكم بيها بالـ JS */
+      align-items:flex-end;
+      justify-content:center;
+      padding: 12px;
+
+      pointer-events:auto;     /* مهم: يستقبل لمس */
+      touch-action: none;      /* مهم: لا يعلق بالسكرول */
+    }
+    .overlay.open{ display:flex; }
+
+    .sheet{
+      width:min(920px, 100%);
+      max-height: 82svh;
+      background: rgba(15,17,23,.97);
+      border:1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+      overflow:hidden;
+      display:flex;
+      flex-direction:column;
+
+      pointer-events:auto;
+      touch-action: manipulation;
+    }
+    .sheetHeader{
+      padding:10px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      border-bottom:1px solid var(--border);
+      background: rgba(17,19,26,.85);
+    }
+    .sheetTitle{font-weight:900}
+    .sheetBody{
+      padding:10px;
+      overflow:auto;
+      -webkit-overflow-scrolling: touch;
+      display:flex;
+      flex-direction:column;
+      gap:10px;
+    }
+    .mini{font-size:12px; color:var(--muted); font-weight:900}
+
+    .animGrid{
+      display:flex;
+      gap:8px;
+      flex-wrap:wrap;
+      align-items:center;
+      justify-content:flex-start;
+    }
+
+    /* زر طوارئ للإغلاق */
+    #panicClose{
+      position:fixed;
+      top:10px;
+      top:calc(10px + env(safe-area-inset-top));
+      left:10px;
+      z-index:10000;
+      display:none;
+    }
+    #panicClose.show{display:block}
+
+    /* Debug toast */
+    #debugToast{
+      position:fixed;
+      left:10px;
+      right:10px;
+      bottom:110px;
+      z-index:10001;
+      padding:10px 12px;
+      border-radius:14px;
+      border:1px solid rgba(255,77,109,.55);
+      background: rgba(20,10,12,.85);
+      color:#fff;
+      font-weight:900;
+      display:none;
+      box-shadow: var(--shadow);
+      direction:ltr;
+      text-align:left;
+      white-space:pre-wrap;
+    }
+  </style>
+</head>
+
+<body>
+
+<div id="debugToast"></div>
+<button id="panicClose" class="icon danger">❌</button>
+
+<header>
+  <div class="row">
+    <button id="toolDraw" class="icon primary active" title="رسم">✏️</button>
+    <button id="toolErase" class="icon" title="ممحاة">🧽</button>
+    <button id="toolSelect" class="icon" title="تحديد/تحريك عناصر">🧲</button>
+    <button id="toolStamp" class="icon" title="عناصر جاهزة">🧩</button>
+  </div>
+
+  <div class="row">
+    <div class="chip">
+      <label>الفرشة</label>
+      <select id="brushType">
+        <option value="pencil">قلم</option>
+        <option value="marker">ماركر</option>
+        <option value="water">ماء</option>
+        <option value="spray">سبراي</option>
+      </select>
+    </div>
+
+    <div class="chip">
+      <label>لون</label>
+      <input id="color" type="color" value="#111111" />
+    </div>
+
+    <div class="chip">
+      <label>حجم</label>
+      <input id="size" type="range" min="2" max="64" value="10" />
+      <div class="small" id="sizeLabel">10</div>
+    </div>
+
+    <button id="undoBtn" class="icon" title="تراجع">↩️</button>
+    <button id="clearBtn" class="icon danger" title="مسح الكل">🗑️</button>
+    <button id="animBtn" class="icon" title="التحريك">🎞️</button>
+  </div>
+</header>
+
+<div class="canvasWrap">
+  <canvas id="stage"></canvas>
+</div>
+
+<footer>
+  <div class="stamps" id="stamps"></div>
+
+  <div class="row" style="align-items:flex-end; gap:10px; justify-content:flex-end; max-width:36vw;">
+    <div class="hint">
+      <b>تحديد:</b> اسحب لتحريك العنصر<br>
+      <b>اصبعين:</b> تدوير/تكبير العنصر (بالتحديد)
+    </div>
+
+    <button id="addImageBtn">📷 صورة</button>
+    <input id="imageInput" type="file" accept="image/*" />
+    <button id="exportBtn">⬇️ PNG</button>
+  </div>
+</footer>
+
+<!-- Animation Overlay -->
+<div id="animOverlay" class="overlay" aria-hidden="true">
+  <div class="sheet" role="dialog" aria-modal="true">
+    <div class="sheetHeader">
+      <div class="sheetTitle">🎞️ التحريك (Keyframes للعناصر)</div>
+      <div class="row" style="max-width:75%;">
+        <button id="closeAnimBtn" class="danger">✖️ إغلاق</button>
+      </div>
+    </div>
+    <div class="sheetBody">
+      <div class="animGrid">
+        <button id="playBtn">▶️ تشغيل</button>
+        <button id="keyBtn">➕ Keyframe</button>
+
+        <div class="chip">
+          <label>الوقت</label>
+          <input id="time" type="range" min="0" max="3" step="0.01" value="0" />
+          <div class="small" id="timeLabel">0.00</div>
+        </div>
+
+        <div class="chip">
+          <label>المدة</label>
+          <input id="dur" type="number" min="0.5" max="60" step="0.5" value="3" style="width:90px" />
+        </div>
+
+        <div class="chip">
+          <label>FPS</label>
+          <select id="fps">
+            <option value="12">12</option>
+            <option value="24" selected>24</option>
+            <option value="30">30</option>
+            <option value="60">60</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="mini">
+        • التحريك هنا للعناصر (Stamps/صور) فقط.<br>
+        • إذا شفت النافذة ما تنغلق: استخدم زر ❌ أعلى الشاشة (زر الطوارئ).
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const TAU = Math.PI * 2;
+  const $ = (id) => document.getElementById(id);
+
+  // ===== Debug toast =====
+  const debugToast = $('debugToast');
+  let debugTimer = 0;
+  function showDebug(msg){
+    debugToast.style.display = 'block';
+    debugToast.textContent = String(msg);
+    clearTimeout(debugTimer);
+    debugTimer = setTimeout(()=> debugToast.style.display='none', 8000);
+  }
+  window.addEventListener('error', (e) => {
+    showDebug('JS Error: ' + (e.message || 'unknown') + (e.filename ? ('\n' + e.filename + ':' + e.lineno) : ''));
+  });
+  window.addEventListener('unhandledrejection', (e) => {
+    showDebug('Promise Error: ' + (e.reason && (e.reason.message || e.reason)));
+  });
+
+  // ===== Canvas setup =====
+  const canvas = $('stage');
+  let ctx = null;
+  try { ctx = canvas.getContext('2d', { alpha:true, desynchronized:true }); } catch(_){}
+  if (!ctx) ctx = canvas.getContext('2d');
+  if (!ctx) { showDebug('getContext فشل'); return; }
+
+  let dpr = Math.max(1, window.devicePixelRatio || 1);
+  function resize(){
+    dpr = Math.max(1, window.devicePixelRatio || 1);
+    const r = canvas.getBoundingClientRect();
+    const w = Math.max(320, Math.floor(r.width));
+    const h = Math.max(320, Math.floor(r.height));
+    canvas.width = Math.floor(w * dpr);
+    canvas.height = Math.floor(h * dpr);
+    canvas.style.width = w + 'px';
+    canvas.style.height = h + 'px';
+    render();
+  }
+  window.addEventListener('resize', resize, {passive:true});
+  resize();
+
+  // ===== UI =====
+  const toolDraw = $('toolDraw');
+  const toolErase = $('toolErase');
+  const toolSelect = $('toolSelect');
+  const toolStamp = $('toolStamp');
+
+  const brushTypeEl = $('brushType');
+  const colorEl = $('color');
+  const sizeEl = $('size');
+  const sizeLabel = $('sizeLabel');
+
+  const undoBtn = $('undoBtn');
+  const clearBtn = $('clearBtn');
+  const exportBtn = $('exportBtn');
+
+  const stampsEl = $('stamps');
+  const addImageBtn = $('addImageBtn');
+  const imageInput = $('imageInput');
+
+  // ===== Animation overlay fix (المهم!) =====
+  const animBtn = $('animBtn');
+  const animOverlay = $('animOverlay');
+  const closeAnimBtn = $('closeAnimBtn');
+  const panicClose = $('panicClose');
+
+  function openAnim(){
+    animOverlay.classList.add('open');
+    animOverlay.setAttribute('aria-hidden', 'false');
+    panicClose.classList.add('show');
+
+    // دعم زر الرجوع للهاتف: نضيف history state
+    try { history.pushState({overlay:'anim'}, ''); } catch(_){}
+  }
+
+  function closeAnim(){
+    animOverlay.classList.remove('open');
+    animOverlay.setAttribute('aria-hidden', 'true');
+    panicClose.classList.remove('show');
+
+    // إذا آخر state هو overlay نرجع خطوة
+    // (حتى ما يطلع المستخدم من الصفحة فجأة)
+    try {
+      if (history.state && history.state.overlay === 'anim') history.back();
+    } catch(_){}
+  }
+
+  // مهم: استعملنا أكثر من نوع حدث حتى يشتغل على كل الأجهزة
+  function bindClose(el){
+    if (!el) return;
+    const handler = (e) => {
+      try { e.preventDefault(); e.stopPropagation(); } catch(_){}
+      closeAnim();
+    };
+    el.addEventListener('pointerdown', handler, {passive:false});
+    el.addEventListener('touchstart', handler, {passive:false});
+    el.addEventListener('click', handler, {passive:false});
+  }
+  bindClose(closeAnimBtn);
+  bindClose(panicClose);
+
+  // ضغط على الخلفية (خارج الصندوق) يغلق
+  animOverlay.addEventListener('pointerdown', (e) => {
+    if (e.target === animOverlay) { e.preventDefault(); closeAnim(); }
+  }, {passive:false});
+  animOverlay.addEventListener('touchstart', (e) => {
+    if (e.target === animOverlay) { e.preventDefault(); closeAnim(); }
+  }, {passive:false});
+
+  // زر رجوع الهاتف: إذا overlay مفتوحة نخليها تنغلق
+  window.addEventListener('popstate', () => {
+    if (animOverlay.classList.contains('open')) {
+      animOverlay.classList.remove('open');
+      animOverlay.setAttribute('aria-hidden','true');
+      panicClose.classList.remove('show');
+    }
+  });
+
+  animBtn.addEventListener('click', openAnim);
+
+  // ===== Tools =====
+  let mode = 'draw';
+  function setMode(m){
+    mode = m;
+    toolDraw.classList.toggle('active', m === 'draw');
+    toolErase.classList.toggle('active', m === 'erase');
+    toolSelect.classList.toggle('active', m === 'select');
+    toolStamp.classList.toggle('active', m === 'stamp');
+  }
+  toolDraw.onclick = () => setMode('draw');
+  toolErase.onclick = () => setMode('erase');
+  toolSelect.onclick = () => setMode('select');
+  toolStamp.onclick = () => setMode('stamp');
+
+  sizeEl.addEventListener('input', ()=> sizeLabel.textContent = sizeEl.value);
+
+  // ===== Drawing layer =====
+  const base = document.createElement('canvas');
+  const bctx = base.getContext('2d');
+  function resizeBase(){
+    base.width = canvas.width;
+    base.height = canvas.height;
+    bctx.setTransform(1,0,0,1,0,0);
+    bctx.fillStyle = 'white';
+    bctx.fillRect(0,0,base.width,base.height);
+  }
+  resizeBase();
+
+  // ===== Objects (stamps/images) =====
+  const objects = [];
+  let selectedId = null;
+  let idCounter = 1;
+  const newId = () => 'o' + (idCounter++);
+
+  const stampDefs = [
+    { kind:'head',  icon:'🙂', name:'رأس' },
+    { kind:'eye',   icon:'👁️', name:'عين' },
+    { kind:'body',  icon:'🧍', name:'جسم' },
+    { kind:'cloud', icon:'☁️', name:'غيم' },
+    { kind:'tree',  icon:'🌳', name:'شجرة' },
+    { kind:'water', icon:'🌊', name:'ماء' },
+  ];
+  let currentStamp = 'head';
+
+  function rebuildStampBar(){
+    stampsEl.innerHTML = '';
+    for (const s of stampDefs){
+      const b = document.createElement('div');
+      b.className = 'stampBtn';
+      b.innerHTML = `${s.icon}<span>${s.name}</span>`;
+      b.addEventListener('click', () => { currentStamp = s.kind; setMode('stamp'); }, {passive:true});
+      stampsEl.appendChild(b);
+    }
+  }
+  rebuildStampBar();
+
+  function drawStamp(c, o){
+    c.save();
+    c.translate(o.x, o.y);
+    c.rotate(o.rot);
+    c.scale(o.scale, o.scale);
+    const w = o.w, h = o.h;
+
+    if (o.kind === 'head') {
+      c.fillStyle = '#f3d2b3';
+      c.strokeStyle = 'rgba(0,0,0,.65)';
+      c.lineWidth = 6*dpr;
+      c.beginPath();
+      c.ellipse(0, 0, w*0.34, h*0.40, 0, 0, TAU);
+      c.fill(); c.stroke();
+      c.fillStyle = 'rgba(30,20,15,.9)';
+      c.beginPath();
+      c.ellipse(0, -h*0.12, w*0.33, h*0.26, 0, Math.PI, TAU);
+      c.fill();
+    } else if (o.kind === 'eye') {
+      c.strokeStyle = 'rgba(0,0,0,.7)';
+      c.fillStyle = 'white';
+      c.lineWidth = 6*dpr;
+      c.beginPath();
+      c.ellipse(0, 0, w*0.36, h*0.24, 0, 0, TAU);
+      c.fill(); c.stroke();
+      c.fillStyle = '#2a6cff';
+      c.beginPath(); c.arc(0, 0, Math.min(w,h)*0.12, 0, TAU); c.fill();
+      c.fillStyle = '#111';
+      c.beginPath(); c.arc(0, 0, Math.min(w,h)*0.06, 0, TAU); c.fill();
+    } else if (o.kind === 'cloud') {
+      c.fillStyle = 'rgba(255,255,255,.95)';
+      c.strokeStyle = 'rgba(0,0,0,.15)';
+      c.lineWidth = 4*dpr;
+      const r = w*0.16;
+      c.beginPath();
+      c.arc(-w*0.18, 0, r, 0, TAU);
+      c.arc(-w*0.02, -h*0.08, r*1.15, 0, TAU);
+      c.arc(w*0.16, 0, r*1.05, 0, TAU);
+      c.arc(w*0.02, h*0.06, r*1.2, 0, TAU);
+      c.closePath();
+      c.fill(); c.stroke();
+    } else if (o.kind === 'tree') {
+      c.fillStyle = '#6b3e1e';
+      c.beginPath();
+      c.roundRect(-w*0.06, -h*0.02, w*0.12, h*0.34, 16*dpr);
+      c.fill();
+      c.fillStyle = '#2ea44f';
+      c.strokeStyle = 'rgba(0,0,0,.15)';
+      c.lineWidth = 4*dpr;
+      c.beginPath();
+      c.arc(0, -h*0.10, w*0.22, 0, TAU);
+      c.arc(-w*0.16, -h*0.08, w*0.18, 0, TAU);
+      c.arc(w*0.16, -h*0.06, w*0.18, 0, TAU);
+      c.closePath();
+      c.fill(); c.stroke();
+    } else if (o.kind === 'water') {
+      c.lineWidth = 10*dpr;
+      c.strokeStyle = 'rgba(0,115,255,.65)';
+      c.lineCap = 'round';
+      const amp = h*0.10;
+      for (let row=-1; row<=1; row++){
+        c.beginPath();
+        for (let x=-w*0.42; x<=w*0.42; x+=w*0.08){
+          const y = row*h*0.12 + Math.sin((x/w)*TAU)*amp;
+          if (x === -w*0.42) c.moveTo(x, y);
+          else c.lineTo(x, y);
+        }
+        c.stroke();
+      }
+    } else if (o.kind === 'body') {
+      c.fillStyle = '#ffd24a';
+      c.strokeStyle = 'rgba(0,0,0,.6)';
+      c.lineWidth = 6*dpr;
+      c.beginPath();
+      c.roundRect(-w*0.22, -h*0.22, w*0.44, h*0.56, 36*dpr);
+      c.fill(); c.stroke();
+    }
+
+    c.restore();
+  }
+
+  function hitTest(px, py){
+    for (let i = objects.length - 1; i >= 0; i--){
+      const o = objects[i];
+      const dx = px - o.x, dy = py - o.y;
+      const c = Math.cos(-o.rot), s = Math.sin(-o.rot);
+      const lx = (dx*c - dy*s) / o.scale;
+      const ly = (dx*s + dy*c) / o.scale;
+      if (lx >= -o.w/2 && lx <= o.w/2 && ly >= -o.h/2 && ly <= o.h/2) return o.id;
+    }
+    return null;
+  }
+
+  function addStampAt(x,y){
+    const o = { id:newId(), type:'stamp', kind:currentStamp, x,y, w:220*dpr, h:220*dpr, scale:1, rot:0 };
+    objects.push(o);
+    selectedId = o.id;
+    render();
+  }
+
+  async function loadImage(file){
+    if (window.createImageBitmap){
+      try { return await createImageBitmap(file); } catch(_){}
+    }
+    return new Promise((resolve,reject)=>{
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = (e) => { URL.revokeObjectURL(url); reject(e); };
+      img.src = url;
+    });
+  }
+
+  function addImageObj(img){
+    const baseSize = 320*dpr;
+    const iw = img.width || baseSize;
+    const ih = img.height || baseSize;
+    const ratio = iw/ih;
+    let w = baseSize, h = baseSize;
+    if (ratio >= 1) h = baseSize/ratio; else w = baseSize*ratio;
+
+    const o = { id:newId(), type:'image', img, x:canvas.width/2, y:canvas.height/2, w,h, scale:1, rot:0 };
+    objects.push(o);
+    selectedId = o.id;
+    render();
+  }
+
+  addImageBtn.addEventListener('click', ()=> imageInput.click());
+  imageInput.addEventListener('change', async ()=>{
+    const f = imageInput.files && imageInput.files[0];
+    if (!f) return;
+    try {
+      const img = await loadImage(f);
+      addImageObj(img);
+      setMode('select');
+    } catch(_){
+      showDebug('تعذر تحميل الصورة');
+    } finally {
+      imageInput.value = '';
+    }
+  });
+
+  // ===== Undo (خفيف) =====
+  const history = [];
+  const redo = [];
+  function snapshot(){
+    try{
+      history.push(bctx.getImageData(0,0,base.width,base.height));
+      if (history.length > 12) history.shift();
+      redo.length = 0;
+    }catch(_){}
+  }
+  function undo(){
+    if (history.length === 0) return;
+    try{
+      redo.push(bctx.getImageData(0,0,base.width,base.height));
+      const img = history.pop();
+      bctx.putImageData(img,0,0);
+      render();
+    }catch(_){}
+  }
+  undoBtn.onclick = undo;
+
+  clearBtn.onclick = () => {
+    bctx.setTransform(1,0,0,1,0,0);
+    bctx.clearRect(0,0,base.width,base.height);
+    bctx.fillStyle = 'white';
+    bctx.fillRect(0,0,base.width,base.height);
+    objects.length = 0;
+    selectedId = null;
+    history.length = 0;
+    redo.length = 0;
+    render();
+  };
+
+  exportBtn.onclick = () => {
+    const out = document.createElement('canvas');
+    out.width = canvas.width;
+    out.height = canvas.height;
+    const octx = out.getContext('2d');
+    octx.drawImage(base,0,0);
+    for (const o of objects){
+      if (o.type === 'image'){
+        octx.save();
+        octx.translate(o.x,o.y);
+        octx.rotate(o.rot);
+        octx.scale(o.scale,o.scale);
+        octx.drawImage(o.img, -o.w/2, -o.h/2, o.w, o.h);
+        octx.restore();
+      } else {
+        drawStamp(octx, o);
+      }
+    }
+    const a = document.createElement('a');
+    a.download = 'drawing.png';
+    a.href = out.toDataURL('image/png');
+    a.click();
+  };
+
+  // ===== Input =====
+  const supportsPointer = ('PointerEvent' in window);
+  const pointers = new Map();
+  let drawing = false;
+  let last = null;
+
+  let drag = {active:false, id:null, startX:0, startY:0, ox:0, oy:0, pinching:false, dist:0, ang:0, os:1, or:0};
+
+  function canvasPoint(clientX, clientY){
+    const r = canvas.getBoundingClientRect();
+    return { x:(clientX - r.left)*dpr, y:(clientY - r.top)*dpr };
+  }
+
+  function getBrush(){
+    const size = Number(sizeEl.value) * dpr;
+    const color = colorEl.value;
+    const type = brushTypeEl.value;
+    return {size,color,type};
+  }
+
+  function drawSeg(a,b,brush,erase){
+    bctx.save();
+    bctx.lineCap='round';
+    bctx.lineJoin='round';
+    if (erase){
+      bctx.globalCompositeOperation='destination-out';
+      bctx.strokeStyle='rgba(0,0,0,1)';
+      bctx.lineWidth = brush.size * 1.25;
+      bctx.beginPath(); bctx.moveTo(a.x,a.y); bctx.lineTo(b.x,b.y); bctx.stroke();
+      bctx.restore();
+      return;
+    }
+    bctx.globalCompositeOperation='source-over';
+
+    if (brush.type === 'pencil'){
+      bctx.globalAlpha=1;
+      bctx.strokeStyle=brush.color;
+      bctx.lineWidth=brush.size;
+      bctx.beginPath(); bctx.moveTo(a.x,a.y); bctx.lineTo(b.x,b.y); bctx.stroke();
+    } else if (brush.type === 'marker'){
+      bctx.globalAlpha=.45;
+      bctx.strokeStyle=brush.color;
+      bctx.lineWidth=brush.size*1.35;
+      bctx.beginPath(); bctx.moveTo(a.x,a.y); bctx.lineTo(b.x,b.y); bctx.stroke();
+    } else if (brush.type === 'water'){
+      bctx.globalAlpha=.20;
+      bctx.strokeStyle=brush.color;
+      bctx.lineWidth=brush.size*1.6;
+      bctx.beginPath(); bctx.moveTo(a.x,a.y); bctx.lineTo(b.x,b.y); bctx.stroke();
+    } else if (brush.type === 'spray'){
+      const dist = Math.hypot(b.x-a.x,b.y-a.y);
+      const count = Math.max(8, Math.floor(dist/2));
+      bctx.globalAlpha = .20;
+      bctx.fillStyle = brush.color;
+      const radius = brush.size * 1.2;
+      for (let i=0;i<count;i++){
+        const t = i/(count-1);
+        const x = a.x + (b.x-a.x)*t;
+        const y = a.y + (b.y-a.y)*t;
+        for (let j=0;j<18;j++){
+          const ang = Math.random()*TAU;
+          const r = Math.random()*radius;
+          bctx.beginPath();
+          bctx.arc(x+Math.cos(ang)*r, y+Math.sin(ang)*r, Math.random()*2.2*dpr, 0, TAU);
+          bctx.fill();
+        }
+      }
+    }
+    bctx.restore();
+  }
+
+  function render(){
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+
+    ctx.drawImage(base,0,0);
+
+    for (const o of objects){
+      if (o.type === 'image'){
+        ctx.save();
+        ctx.translate(o.x,o.y);
+        ctx.rotate(o.rot);
+        ctx.scale(o.scale,o.scale);
+        ctx.drawImage(o.img, -o.w/2, -o.h/2, o.w, o.h);
+        ctx.restore();
+      } else {
+        drawStamp(ctx, o);
+      }
+    }
+  }
+
+  function dist(a,b){ return Math.hypot(b.x-a.x, b.y-a.y); }
+  function ang(a,b){ return Math.atan2(b.y-a.y, b.x-a.x); }
+  function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
+
+  function onDown(id, clientX, clientY){
+    // إذا overlay مفتوح، لا نخلي الكانفس يستقبل
+    if (animOverlay.classList.contains('open')) return;
+
+    pointers.set(id, {x:clientX, y:clientY});
+    const p = canvasPoint(clientX, clientY);
+
+    if (mode === 'draw' || mode === 'erase'){
+      snapshot();
+      drawing = true;
+      last = p;
+      return;
+    }
+
+    if (mode === 'stamp'){
+      addStampAt(p.x, p.y);
+      setMode('select');
+      return;
+    }
+
+    if (mode === 'select'){
+      const hit = hitTest(p.x,p.y);
+      selectedId = hit;
+      const o = objects.find(z=>z.id===selectedId);
+      if (!o) { render(); return; }
+
+      // فوق
+      const idx = objects.findIndex(z=>z.id===o.id);
+      if (idx>=0){ const [oo]=objects.splice(idx,1); objects.push(oo); }
+
+      drag.active = true;
+      drag.id = o.id;
+      drag.startX = p.x; drag.startY = p.y;
+      drag.ox = o.x; drag.oy = o.y;
+      drag.pinching = false;
+
+      render();
+    }
+  }
+
+  function onMove(id, clientX, clientY){
+    if (!pointers.has(id)) return;
+    pointers.set(id, {x:clientX, y:clientY});
+    const p = canvasPoint(clientX, clientY);
+
+    if ((mode==='draw' || mode==='erase') && drawing){
+      const brush = getBrush();
+      drawSeg(last, p, brush, mode==='erase');
+      last = p;
+      render();
+      return;
+    }
+
+    if (mode==='select' && drag.active){
+      const o = objects.find(z=>z.id===drag.id);
+      if (!o) return;
+
+      // pinch rotate/scale بإصبعين
+      if (pointers.size >= 2){
+        const pts = [...pointers.values()];
+        const A = canvasPoint(pts[0].x, pts[0].y);
+        const B = canvasPoint(pts[1].x, pts[1].y);
+
+        const d = dist(A,B);
+        const a = ang(A,B);
+
+        if (!drag.pinching){
+          drag.pinching = true;
+          drag.dist = Math.max(10, d);
+          drag.ang = a;
+          drag.os = o.scale;
+          drag.or = o.rot;
+        }
+
+        const factor = d / drag.dist;
+        o.scale = clamp(drag.os * factor, 0.15, 6);
+        o.rot = drag.or + (a - drag.ang);
+        render();
+        return;
+      }
+
+      // سحب بإصبع واحد
+      drag.pinching = false;
+      const dx = p.x - drag.startX;
+      const dy = p.y - drag.startY;
+      o.x = drag.ox + dx;
+      o.y = drag.oy + dy;
+      render();
+    }
+  }
+
+  function onUp(id){
+    pointers.delete(id);
+    if (mode==='draw' || mode==='erase'){
+      drawing = false;
+      last = null;
+    }
+    if (mode==='select'){
+      if (pointers.size < 2) drag.pinching = false;
+      if (pointers.size === 0){
+        drag.active = false;
+        drag.id = null;
+      }
+    }
+  }
+
+  function bindPointer(){
+    canvas.addEventListener('pointerdown', (e)=>{
+      e.preventDefault();
+      try { canvas.setPointerCapture(e.pointerId); } catch(_){}
+      onDown(e.pointerId, e.clientX, e.clientY);
+    }, {passive:false});
+
+    canvas.addEventListener('pointermove', (e)=>{
+      e.preventDefault();
+      onMove(e.pointerId, e.clientX, e.clientY);
+    }, {passive:false});
+
+    canvas.addEventListener('pointerup', (e)=>{
+      e.preventDefault();
+      onUp(e.pointerId);
+    }, {passive:false});
+
+    canvas.addEventListener('pointercancel', (e)=>{
+      e.preventDefault();
+      onUp(e.pointerId);
+    }, {passive:false});
+  }
+
+  function bindTouchFallback(){
+    canvas.addEventListener('touchstart', (e)=>{
+      e.preventDefault();
+      for (const t of e.changedTouches) onDown('t'+t.identifier, t.clientX, t.clientY);
+    }, {passive:false});
+
+    canvas.addEventListener('touchmove', (e)=>{
+      e.preventDefault();
+      for (const t of e.changedTouches) onMove('t'+t.identifier, t.clientX, t.clientY);
+    }, {passive:false});
+
+    canvas.addEventListener('touchend', (e)=>{
+      e.preventDefault();
+      for (const t of e.changedTouches) onUp('t'+t.identifier);
+    }, {passive:false});
+
+    canvas.addEventListener('touchcancel', (e)=>{
+      e.preventDefault();
+      for (const t of e.changedTouches) onUp('t'+t.identifier);
+    }, {passive:false});
+  }
+
+  if ('PointerEvent' in window) bindPointer();
+  else bindTouchFallback();
+
+  // ===== roundRect polyfill =====
+  if (!CanvasRenderingContext2D.prototype.roundRect) {
+    CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r) {
+      const rr = Array.isArray(r) ? r : [r,r,r,r];
+      const [r1,r2,r3,r4] = rr.map(v => Math.max(0, v));
+      this.beginPath();
+      this.moveTo(x+r1, y);
+      this.lineTo(x+w-r2, y);
+      this.quadraticCurveTo(x+w, y, x+w, y+r2);
+      this.lineTo(x+w, y+h-r3);
+      this.quadraticCurveTo(x+w, y+h, x+w-r3, y+h);
+      this.lineTo(x+r4, y+h);
+      this.quadraticCurveTo(x, y+h, x, y+h-r4);
+      this.lineTo(x, y+r1);
+      this.quadraticCurveTo(x, y, x+r1, y);
+      this.closePath();
+      return this;
+    };
+  }
+
+  // ===== Animation minimal (Keyframes) =====
+  const playBtn = $('playBtn');
+  const keyBtn  = $('keyBtn');
+  const timeEl  = $('time');
+  const timeLabel = $('timeLabel');
+  const durEl = $('dur');
+  const fpsEl = $('fps');
+
+  const anim = { t:0, duration:3, fps:24, playing:false, raf:0, last:0, tracks:new Map() };
+  function ensureTrack(id){ if(!anim.tracks.has(id)) anim.tracks.set(id, []); return anim.tracks.get(id); }
+  function addKeyframe(o, t){
+    const tr = ensureTrack(o.id);
+    const k = {t, x:o.x, y:o.y, s:o.scale, r:o.rot};
+    const eps = 0.02;
+    for (let i=0;i<tr.length;i++){
+      if (Math.abs(tr[i].t - t) < eps){ tr[i]=k; tr.sort((a,b)=>a.t-b.t); return; }
+    }
+    tr.push(k); tr.sort((a,b)=>a.t-b.t);
+  }
+  function lerp(a,b,u){ return a+(b-a)*u; }
+  function lerpAng(a,b,u){
+    let d=b-a;
+    d=((d+Math.PI)%(Math.PI*2))-Math.PI;
+    return a+d*u;
+  }
+  function pose(o, t){
+    const tr = anim.tracks.get(o.id);
+    if(!tr || tr.length===0) return o;
+    if(tr.length===1) return {x:tr[0].x,y:tr[0].y,scale:tr[0].s,rot:tr[0].r};
+    if(t<=tr[0].t) return {x:tr[0].x,y:tr[0].y,scale:tr[0].s,rot:tr[0].r};
+    if(t>=tr[tr.length-1].t){
+      const k=tr[tr.length-1]; return {x:k.x,y:k.y,scale:k.s,rot:k.r};
+    }
+    for(let i=0;i<tr.length-1;i++){
+      const a=tr[i], b=tr[i+1];
+      if(t>=a.t && t<=b.t){
+        const u=(t-a.t)/Math.max(1e-6,(b.t-a.t));
+        return {x:lerp(a.x,b.x,u), y:lerp(a.y,b.y,u), scale:lerp(a.s,b.s,u), rot:lerpAng(a.r,b.r,u)};
+      }
+    }
+    return o;
+  }
+
+  function renderWithAnim(){
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.drawImage(base,0,0);
+    for(const o of objects){
+      const p = pose(o, anim.t);
+      if(o.type==='image'){
+        ctx.save();
+        ctx.translate(p.x,p.y);
+        ctx.rotate(p.rot);
+        ctx.scale(p.scale,p.scale);
+        ctx.drawImage(o.img, -o.w/2, -o.h/2, o.w, o.h);
+        ctx.restore();
+      } else {
+        const tmp = {...o, x:p.x, y:p.y, scale:p.scale, rot:p.rot};
+        drawStamp(ctx, tmp);
+      }
+    }
+  }
+
+  function setTime(t){
+    anim.t = Math.max(0, Math.min(anim.duration, t));
+    timeEl.value = String(anim.t);
+    timeLabel.textContent = anim.t.toFixed(2);
+    renderWithAnim();
+  }
+
+  timeEl.addEventListener('input', ()=>{
+    anim.playing=false; playBtn.classList.remove('active');
+    setTime(Number(timeEl.value)||0);
+  });
+  durEl.addEventListener('change', ()=>{
+    anim.duration = Math.max(0.5, Math.min(60, Number(durEl.value)||3));
+    timeEl.max = String(anim.duration);
+    setTime(Math.min(anim.t, anim.duration));
+  });
+  fpsEl.addEventListener('change', ()=> anim.fps = Number(fpsEl.value)||24);
+
+  keyBtn.addEventListener('click', ()=>{
+    const o = objects.find(z=>z.id===selectedId);
+    if(!o) return;
+    addKeyframe(o, anim.t);
+    showDebug('Keyframe ✔');
+  });
+
+  function tick(now){
+    if(!anim.playing) return;
+    if(!anim.last) anim.last=now;
+    const dt=(now-anim.last)/1000;
+    anim.last=now;
+    anim.t += dt;
+    if(anim.t>=anim.duration) anim.t = 0;
+    timeEl.value = String(anim.t);
+    timeLabel.textContent = anim.t.toFixed(2);
+    renderWithAnim();
+    anim.raf = requestAnimationFrame(tick);
+  }
+
+  playBtn.addEventListener('click', ()=>{
+    anim.playing = !anim.playing;
+    playBtn.classList.toggle('active', anim.playing);
+    anim.last = 0;
+    if(anim.playing) anim.raf = requestAnimationFrame(tick);
+    else cancelAnimationFrame(anim.raf);
+  });
+
+  // ===== init =====
+  setTime(0);
+  showDebug('جاهز ✅');
+
+})();
+</script>
+
+</body>
+</html>
